@@ -89,7 +89,13 @@ const ICON_PATHS = {
   close: `<line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/>`,
   ask: `<rect x="3" y="4" width="18" height="12" rx="3"/><path d="M8 16v4l5-4"/><line x1="7" y1="8" x2="17" y2="8"/><line x1="7" y1="11" x2="13" y2="11"/>`,
   edit: `<path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>`,
-  copy: `<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>`
+  copy: `<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>`,
+  chevronRight: `<polyline points="9 6 15 12 9 18"/>`,
+  flame: `<path d="M12 3c.5 3.5 5 5.2 5 10a5 5 0 0 1-10 0c0-2.5 1.3-4.6 2.8-6.1.2 1.5 1 2.4 2.2 2.4-1-2.2-.8-4.5 0-6.3Z"/>`,
+  droplet: `<path d="M12 3.2 6.8 11a6 6 0 1 0 10.4 0Z"/>`,
+  search: `<circle cx="11" cy="11" r="7.2"/><line x1="20" y1="20" x2="16.2" y2="16.2"/>`,
+  walk: `<circle cx="13.5" cy="4.5" r="1.8"/><path d="M10.5 21l1.5-5.5-2.5-2.5 2-4 3 1.5 2.5 1"/><path d="M14.5 15.5l2 5.5"/><path d="M9.5 10l-2 3.5"/>`,
+  scale: `<rect x="4" y="4" width="16" height="16" rx="3.5"/><path d="M8.5 10.5a4.5 4.5 0 0 1 7 0"/><line x1="12" y1="10.5" x2="13.8" y2="8.2"/>`
 };
 
 function icon(name, opts = {}) {
@@ -488,6 +494,59 @@ function renderTopbar() {
     weekday: "long", day: "numeric", month: "long"
   });
   document.getElementById("tagline-label").textContent = todayTagline();
+  const badge = document.getElementById("topbar-mode-badge");
+  if (badge) {
+    const isFoie = DATA.settings.mode === "foie";
+    badge.textContent = isFoie ? "Foie / MASB" : "Standard";
+    badge.className = `brand-pill ${isFoie ? "" : "standard"}`;
+  }
+}
+
+function buildActivityRingsHTML(totals, day) {
+  const sugarPct = safePct(totals.sugar, DATA.settings.sugarBudgetG);
+  const fatPct = safePct(totals.fat, DATA.settings.fatBudgetG);
+  const walkPct = safePct(day.walkMin || 0, DATA.settings.walkGoalMin);
+
+  const ring = (r, pct, color) => {
+    const c = 2 * Math.PI * r;
+    const visualPct = pct > 0 ? Math.max(4, pct) : 0;
+    const offset = c * (1 - visualPct / 100);
+    return `
+      <circle cx="60" cy="60" r="${r}" fill="none" stroke="${color}" stroke-opacity="0.16" stroke-width="10"/>
+      <circle cx="60" cy="60" r="${r}" fill="none" stroke="${color}" stroke-width="10" stroke-linecap="round"
+        stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${offset.toFixed(1)}" transform="rotate(-90 60 60)"/>
+    `;
+  };
+
+  return `
+    <div class="rings-card">
+      <div class="rings-head">
+        <span class="card-title"><span class="cat-badge pink">${icon("flame", { size: 14 })}</span>Anneaux du jour</span>
+        <span style="font-size:0.74rem; font-weight:600; color:var(--label-2);">${fmt(totals.kcal)} kcal</span>
+      </div>
+      <div class="rings-body">
+        <svg class="rings-svg" viewBox="0 0 120 120" role="img" aria-label="Anneaux sucres ${sugarPct}%, lipides ${fatPct}%, marche ${walkPct}%">
+          ${ring(50, sugarPct, "#ff375f")}
+          ${ring(37, fatPct, "#ff9500")}
+          ${ring(24, walkPct, "#34c759")}
+        </svg>
+        <div class="rings-legend">
+          <div class="ring-stat">
+            <span class="ring-stat-label" style="color:var(--pink);"><span class="ring-dot" style="background:var(--pink);"></span>${DATA.settings.mode === "foie" ? "Fructose / Sucres" : "Sucres"}</span>
+            <span class="ring-stat-val">${fmt(totals.sugar, 1)}<span class="ring-stat-sub">/ ${fmt(DATA.settings.sugarBudgetG)} g · ${sugarPct}%</span></span>
+          </div>
+          <div class="ring-stat">
+            <span class="ring-stat-label" style="color:var(--orange-deep);"><span class="ring-dot" style="background:var(--orange);"></span>Lipides</span>
+            <span class="ring-stat-val">${fmt(totals.fat, 1)}<span class="ring-stat-sub">/ ${fmt(DATA.settings.fatBudgetG)} g · ${fatPct}%</span></span>
+          </div>
+          <div class="ring-stat">
+            <span class="ring-stat-label" style="color:var(--green-deep);"><span class="ring-dot" style="background:var(--green);"></span>Marche</span>
+            <span class="ring-stat-val">${fmt(day.walkMin || 0)}<span class="ring-stat-sub">/ ${fmt(DATA.settings.walkGoalMin)} min · ${walkPct}%</span></span>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
 }
 
 function renderDashboard() {
@@ -497,34 +556,33 @@ function renderDashboard() {
   const mode = DATA.settings.mode;
   const root = document.getElementById("view-dashboard");
 
+  const badge = document.getElementById("topbar-mode-badge");
+  if (badge) {
+    badge.textContent = mode === "foie" ? "Foie / MASB" : "Standard";
+    badge.className = `brand-pill ${mode === "foie" ? "" : "standard"}`;
+  }
+
   const now = new Date();
   const cutoffOn = isAfterCutoff(now);
   const hoursLeft = DATA.settings.sugarCutoffHour - now.getHours() - now.getMinutes() / 60;
   const cutoffLabel = cutoffOn
     ? `Sucre bloqué — actif (après ${DATA.settings.sugarCutoffHour}h)`
-    : `Sucre bloqué après ${DATA.settings.sugarCutoffHour}h — dans ${Math.max(0, hoursLeft).toFixed(1)}h`;
+    : `Coupure sucre à ${DATA.settings.sugarCutoffHour}h — dans ${Math.max(0, hoursLeft).toFixed(1)}h`;
 
   const saltPct = safePct(totals.salt, DATA.settings.saltBudgetG);
   const saltGaugeHTML = `
     <div class="gauge">
-      <div class="gauge-top"><span>Sel</span><span>${saltPct > 80 ? icon("alertTriangle", { size: 15, color: "var(--danger)" }) : icon("checkCircle", { size: 15, color: "var(--ok)" })}</span></div>
-      <div class="gauge-bar"><div class="gauge-fill" style="width:${saltPct}%; background:${saltPct > 80 ? "var(--danger)" : saltPct > 50 ? "var(--gold)" : "var(--ok)"};"></div></div>
+      <div class="gauge-top">
+        <span class="gauge-top-left"><span class="cat-badge teal">${icon("droplet", { size: 13 })}</span><span>Sel</span></span>
+        <span>${saltPct > 80 ? icon("alertTriangle", { size: 15, color: "var(--red)" }) : icon("checkCircle", { size: 15, color: "var(--green-deep)" })}</span>
+      </div>
       <div class="gauge-val">${fmt(totals.salt, 1)} g</div>
       <div class="gauge-sub">/ ${fmt(DATA.settings.saltBudgetG)} g · ${saltPct}%</div>
+      <div class="gauge-bar"><div class="gauge-fill" style="width:${saltPct}%; background:${saltPct > 80 ? "var(--red)" : saltPct > 50 ? "var(--orange)" : "var(--teal)"};"></div></div>
     </div>`;
 
-  const fatPct = safePct(totals.fat, DATA.settings.fatBudgetG);
-  const fatGaugeHTML = `
-    <div class="gauge">
-      <div class="gauge-top"><span>Lipides</span><span>${fatPct > 80 ? icon("alertTriangle", { size: 15, color: "var(--danger)" }) : icon("checkCircle", { size: 15, color: "var(--ok)" })}</span></div>
-      <div class="gauge-bar"><div class="gauge-fill" style="width:${fatPct}%; background:${fatPct > 80 ? "var(--danger)" : fatPct > 50 ? "var(--gold)" : "var(--ok)"};"></div></div>
-      <div class="gauge-val">${fmt(totals.fat, 1)} g</div>
-      <div class="gauge-sub">/ ${fmt(DATA.settings.fatBudgetG)} g · ${fatPct}%</div>
-    </div>`;
-
-  let gaugesHTML = "";
+  let gaugesHTML = buildActivityRingsHTML(totals, day);
   if (mode === "foie") {
-    const sugarPct = safePct(totals.sugar, DATA.settings.sugarBudgetG);
     const lastMeal = day.meals[day.meals.length - 1];
     const lastSlot = lastMeal ? slotById(lastMeal.slotId) : null;
     const lastSlotTotal = lastMeal ? slotFatTotal(day, lastMeal.slotId) : 0;
@@ -534,71 +592,76 @@ function renderDashboard() {
     const kcalPct = safePct(totals.kcal, DATA.settings.kcalFloor);
     const delta = weekWeightDelta();
 
-    gaugesHTML = `
+    gaugesHTML += `
+      <div class="cutoff-strip ${cutoffOn ? "active-lock" : ""}">
+        <span class="dot ${cutoffOn ? "on" : "off"}"></span>
+        <span>${escapeHtml(cutoffLabel)}</span>
+      </div>
       <div class="gauge-row">
         <div class="gauge">
-          <div class="gauge-top"><span>Fructose</span><span>${cutoffOn ? icon("lock", { size: 15, color: "var(--ink-soft)" }) : icon("unlock", { size: 15, color: "var(--ok)" })}</span></div>
-          <div class="gauge-bar"><div class="gauge-fill" style="width:${sugarPct}%; background:${sugarPct > 80 ? "var(--danger)" : sugarPct > 50 ? "var(--gold)" : "var(--ok)"};"></div></div>
-          <div class="gauge-val">${fmt(totals.sugar, 1)} g</div>
-          <div class="gauge-sub">/ ${fmt(DATA.settings.sugarBudgetG)} g · ${sugarPct}%</div>
-        </div>
-        <div class="gauge">
-          <div class="gauge-top"><span>${lastSlot ? escapeHtml(lastSlot.label) : "Dernier créneau"}</span><span>${lastOver ? icon("alertTriangle", { size: 15, color: "var(--danger)" }) : icon("target", { size: 15, color: "var(--gold)" })}</span></div>
-          <div class="gauge-bar"><div class="gauge-fill" style="width:${lastPct}%; background:${lastOver ? "var(--danger)" : "var(--gold)"};"></div></div>
+          <div class="gauge-top">
+            <span class="gauge-top-left"><span class="cat-badge orange">${icon("target", { size: 13 })}</span><span>${lastSlot ? escapeHtml(lastSlot.label) : "Dernier créneau"}</span></span>
+            <span>${lastOver ? icon("alertTriangle", { size: 15, color: "var(--red)" }) : icon("checkCircle", { size: 15, color: "var(--green-deep)" })}</span>
+          </div>
           <div class="gauge-val">${fmt(lastSlotTotal, 1)} g</div>
           <div class="gauge-sub">/ ${fmt(lastThreshold, 1)} g seuil</div>
+          <div class="gauge-bar"><div class="gauge-fill" style="width:${lastPct}%; background:${lastOver ? "var(--red)" : "var(--orange)"};"></div></div>
         </div>
-        ${fatGaugeHTML}
         ${saltGaugeHTML}
       </div>
-      <div class="cutoff-strip"><span class="dot ${cutoffOn ? "on" : "off"}"></span>${escapeHtml(cutoffLabel)}</div>
       <div class="card">
-        <div class="kcal-top"><span class="card-title">Apport du jour</span><span class="kcal-val">${fmt(totals.kcal)} kcal</span></div>
-        <div class="kcal-bar"><div class="kcal-fill" style="width:${kcalPct}%; background:${totals.kcal < DATA.settings.kcalFloor ? "var(--danger)" : "var(--ok)"};"></div></div>
+        <div class="kcal-top">
+          <span class="card-title"><span class="cat-badge pink">${icon("flame", { size: 13 })}</span>Apport du jour</span>
+          <span class="kcal-val">${fmt(totals.kcal)} <span style="font-size:0.85rem; font-weight:600; color:var(--label-2);">kcal</span></span>
+        </div>
+        <div class="kcal-bar"><div class="kcal-fill" style="width:${kcalPct}%; background:${totals.kcal < DATA.settings.kcalFloor ? "var(--pink)" : "var(--green)"};"></div></div>
         <div class="kcal-note ${totals.kcal < DATA.settings.kcalFloor ? "warn" : "ok"}">
-          ${totals.kcal < DATA.settings.kcalFloor ? `${icon("alertTriangle", { size: 13 })} Sous le plancher de sécurité (${fmt(DATA.settings.kcalFloor)} kcal)` : `${icon("checkCircle", { size: 13 })} Au-dessus du plancher de sécurité`}
+          ${totals.kcal < DATA.settings.kcalFloor ? `${icon("alertTriangle", { size: 14 })} Sous le plancher de sécurité (${fmt(DATA.settings.kcalFloor)} kcal)` : `${icon("checkCircle", { size: 14 })} Au-dessus du plancher de sécurité`}
         </div>
       </div>
-      <div class="weight-strip">
-        <div><div class="wlabel">Objectif</div><div class="wval">-${fmt(Math.max(0, DATA.settings.weightStartKg - DATA.settings.weightGoalKg), 1)} kg</div></div>
-        <div><div class="wlabel">Cette semaine</div><div class="wval">${delta != null ? (delta > 0 ? "+" : "") + fmt(delta, 1) + " kg" : "—"}</div></div>
-        <div><label class="wlabel" for="weight-input">Poids ajd</label><input id="weight-input" type="number" step="0.1" min="20" max="300" placeholder="kg" value="${day.weightKg ?? ""}"></div>
+      <div class="metric-strip">
+        <div style="display:flex; align-items:center; gap:0.55rem;">
+          <span class="cat-badge blue">${icon("scale", { size: 14 })}</span>
+          <div><div class="wlabel">Objectif</div><div class="wval">-${fmt(Math.max(0, DATA.settings.weightStartKg - DATA.settings.weightGoalKg), 1)} kg</div></div>
+        </div>
+        <div><div class="wlabel">7 jours</div><div class="wval">${delta != null ? (delta > 0 ? "+" : "") + fmt(delta, 1) + " kg" : "—"}</div></div>
+        <div><label class="wlabel" for="weight-input" style="text-align:right;">Poids (kg)</label><input id="weight-input" type="number" step="0.1" min="20" max="300" placeholder="—" value="${day.weightKg ?? ""}"></div>
       </div>
     `;
   } else {
-    const sugarPct = safePct(totals.sugar, DATA.settings.sugarBudgetG);
-    gaugesHTML = `
+    gaugesHTML += `
       <div class="gauge-row">
         <div class="gauge">
-          <div class="gauge-top"><span>Sucre ajouté</span><span>${sugarPct > 80 ? icon("alertTriangle", { size: 15, color: "var(--danger)" }) : sugarPct > 50 ? icon("alertTriangle", { size: 15, color: "var(--gold)" }) : icon("checkCircle", { size: 15, color: "var(--ok)" })}</span></div>
-          <div class="gauge-bar"><div class="gauge-fill" style="width:${sugarPct}%; background:${sugarPct > 80 ? "var(--danger)" : sugarPct > 50 ? "var(--gold)" : "var(--ok)"};"></div></div>
-          <div class="gauge-val">${fmt(totals.sugar, 1)} g</div>
-          <div class="gauge-sub">/ ${fmt(DATA.settings.sugarBudgetG)} g · ${sugarPct}%</div>
+          <div class="gauge-top">
+            <span class="gauge-top-left"><span class="cat-badge pink">${icon("flame", { size: 13 })}</span><span>Énergie</span></span>
+          </div>
+          <div class="gauge-val">${fmt(totals.kcal)}</div>
+          <div class="gauge-sub">kcal aujourd'hui</div>
         </div>
-        ${fatGaugeHTML}
         ${saltGaugeHTML}
-      </div>
-      <div class="card">
-        <div class="card-title">Apport du jour</div>
-        <div class="kcal-val" style="margin-top:0.3rem;">${fmt(totals.kcal)} kcal</div>
       </div>
     `;
   }
 
   const walkKcal = estimateWalkKcal(day.walkMin, currentWeightRef(day));
   const walkStripHTML = `
-    <div class="weight-strip">
-      <div><div class="wlabel">Marche</div><div class="wval">${fmt(day.walkMin || 0)} min</div></div>
-      <div><div class="wlabel">Objectif</div><div class="wval">${fmt(DATA.settings.walkGoalMin)} min</div></div>
-      <div><label class="wlabel" for="walk-input">Ajd</label><input id="walk-input" type="number" min="0" max="600" step="1" placeholder="min" value="${day.walkMin ?? ""}"></div>
+    <div class="metric-strip">
+      <div style="display:flex; align-items:center; gap:0.55rem;">
+        <span class="cat-badge green">${icon("walk", { size: 14 })}</span>
+        <div>
+          <div class="wlabel">Marche</div>
+          <div class="wval">${fmt(day.walkMin || 0)} <span style="font-size:0.78rem; font-weight:500; color:var(--label-2);">/ ${fmt(DATA.settings.walkGoalMin)} min</span></div>
+        </div>
+      </div>
+      <div><label class="wlabel" for="walk-input" style="text-align:right;">Minutes</label><input id="walk-input" type="number" min="0" max="600" step="1" placeholder="0" value="${day.walkMin ?? ""}"></div>
     </div>
-    ${day.walkMin ? `<div class="empty-note" style="margin-top:-0.4rem; margin-bottom:0.8rem;">≈ ${fmt(walkKcal)} kcal brûlées (estimation, marche modérée)</div>` : ""}
+    ${day.walkMin ? `<div class="empty-note" style="margin:-0.45rem 0.35rem 0.85rem;">≈ ${fmt(walkKcal)} kcal brûlées (marche modérée)</div>` : ""}
   `;
 
   let slotsHTML = `
-    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.5rem;">
-      <div class="card-title">Repas du jour${mode === "foie" ? " — seuils par créneau" : ""}</div>
-      <button type="button" class="btn ghost small" id="day-recap-btn">Récap du jour</button>
+    <div class="section-header">
+      <span class="section-title">Repas du jour</span>
+      <button type="button" class="btn tint small" id="day-recap-btn">Récap</button>
     </div>`;
 
   DATA.settings.slots.forEach((slot) => {
@@ -621,19 +684,21 @@ function renderDashboard() {
           <button type="button" class="slot-add-btn" data-add-slot="${escapeHtml(slot.id)}" title="Ajouter dans ${escapeHtml(slot.label)}" aria-label="Ajouter dans ${escapeHtml(slot.label)}">+</button>
         </div>
       </div>
-      ${meals.length === 0 ? `<div class="empty-note">${escapeHtml(emptySlotNote(slot.id, key))}</div>` : meals.map((m) => {
-        const itemOver = mode === "foie" && Number(m.fatG) > threshold;
-        return `<div class="meal-row" data-view-meal="${escapeHtml(m.id)}">
-          <div>
-            <div class="meal-name">${escapeHtml(m.name)}</div>
-            <div class="meal-meta">${escapeHtml(mealMetaLine(m))}</div>
-          </div>
-          <div style="display:flex; align-items:center;">
-            <div class="meal-fig ${itemOver ? "warn" : "ok"}">${fmt(m.fatG || 0, 1)}g ${mode === "foie" ? icon(itemOver ? "alertTriangle" : "checkCircle", { size: 13 }) : ""}</div>
-            <button type="button" data-del="${escapeHtml(m.id)}" title="Supprimer" aria-label="Supprimer ${escapeHtml(m.name)}">${icon("close", { size: 14 })}</button>
-          </div>
-        </div>`;
-      }).join("")}
+      ${meals.length === 0
+        ? `<div class="empty-slot-card">${escapeHtml(emptySlotNote(slot.id, key))}</div>`
+        : `<div class="ios-group">${meals.map((m) => {
+          const itemOver = mode === "foie" && Number(m.fatG) > threshold;
+          return `<div class="meal-row" data-view-meal="${escapeHtml(m.id)}">
+            <div>
+              <div class="meal-name">${escapeHtml(m.name)}</div>
+              <div class="meal-meta">${escapeHtml(mealMetaLine(m))}</div>
+            </div>
+            <div style="display:flex; align-items:center;">
+              <div class="meal-fig ${itemOver ? "warn" : "ok"}">${fmt(m.fatG || 0, 1)} g</div>
+              <button type="button" data-del="${escapeHtml(m.id)}" title="Supprimer" aria-label="Supprimer ${escapeHtml(m.name)}">${icon("close", { size: 14 })}</button>
+            </div>
+          </div>`;
+        }).join("")}</div>`}
     </div>`;
   });
 
@@ -645,7 +710,7 @@ function renderDashboard() {
     ${gaugesHTML}
     ${walkStripHTML}
     ${slotsHTML}
-    <button type="button" class="btn ${mode === "foie" ? "sauge" : ""}" id="add-meal-btn">+ Ajouter un repas</button>
+    <button type="button" class="btn" id="add-meal-btn" style="margin-top:0.4rem;">Ajouter un repas</button>
   `;
 
   root.querySelectorAll("[data-mode]").forEach((btn) => {
@@ -764,8 +829,8 @@ function renderAjouter() {
   const quickPicks = editTarget ? [] : recentFrequentMeals(6);
 
   root.innerHTML = `
-    <h2 style="font-size:1.3rem; font-weight:600; margin-bottom:0.2rem;">${editTarget ? "Modifier le repas" : "Ajouter un repas"}</h2>
-    <p class="empty-note" style="margin-bottom:0.8rem;">${editTarget ? "Ajuste les valeurs — mieux vaut corriger que tricher." : "Confession alimentaire, sans jugement (enfin, presque)."}</p>
+    <div class="view-header"><h2 class="view-title">${editTarget ? "Modifier le repas" : "Ajouter un repas"}</h2></div>
+    <p class="empty-note" style="margin-bottom:0.85rem;">${editTarget ? "Ajuste les valeurs — mieux vaut corriger que tricher." : "Confession alimentaire, sans jugement (enfin, presque)."}</p>
 
     ${editTarget ? `
       <div class="edit-banner">
@@ -773,63 +838,86 @@ function renderAjouter() {
         <button type="button" class="btn ghost small" id="cancel-edit-btn">Annuler</button>
       </div>
     ` : `
-      <button type="button" class="btn ghost icon-btn" id="scan-toggle">${icon("scan", { size: 18 })}Scanner un code-barre</button>
-      <div id="scanner-wrap" style="display:none; margin-top:0.7rem;">
-        <div id="reader" style="border-radius:0.8rem; overflow:hidden;"></div>
-        <div class="empty-note" id="scan-status">Vise le code-barre. Pas de pression.</div>
+      <div class="action-grid">
+        <button type="button" class="action-tile" id="scan-toggle">
+          <span class="cat-badge blue">${icon("scan", { size: 15 })}</span>
+          <span class="action-tile-title">Code-barre</span>
+          <span class="action-tile-sub">Scan caméra</span>
+        </button>
+        <button type="button" class="action-tile" id="photo-toggle">
+          <span class="cat-badge indigo">${icon("camera", { size: 15 })}</span>
+          <span class="action-tile-title">Photo étiquette</span>
+          <span class="action-tile-sub">Lecture IA</span>
+        </button>
       </div>
-
-      <button type="button" class="btn ghost icon-btn" id="photo-toggle" style="margin-top:0.6rem;">${icon("camera", { size: 18 })}Photo de l'étiquette nutritionnelle</button>
+      <div id="scanner-wrap" style="display:none; margin-bottom:0.85rem;">
+        <div id="reader"></div>
+        <div class="empty-note" id="scan-status" style="margin-top:0.35rem;">Vise le code-barre. Pas de pression.</div>
+      </div>
       <input type="file" id="photo-input" accept="image/*" capture="environment" style="display:none;">
-      <div class="empty-note" id="photo-status" style="display:none; margin-top:0.4rem;"></div>
+      <div class="empty-note" id="photo-status" style="display:none; margin-bottom:0.75rem;"></div>
 
       ${quickPicks.length > 0 ? `
         <div class="quick-picks">
-          <div class="card-title">Tes classiques (1 tap)</div>
+          <div class="section-kicker" style="margin:0 0.25rem 0.3rem;">Tes classiques (1 tap)</div>
           <div class="quick-picks-row" id="quick-picks-row">
             ${quickPicks.map((m, i) => `<button type="button" class="quick-pick-btn" data-quick-idx="${i}">${escapeHtml(m.name)} · ${fmt(m.kcal)} kcal</button>`).join("")}
           </div>
         </div>
       ` : ""}
 
-      <label for="basefood-search" style="margin-top:0.9rem;">Aliments de base (sans code-barre ni étiquette)</label>
-      <div class="empty-note" id="basefood-source-note">Table Ciqual (Anses) — Licence Ouverte / Etalab</div>
-      <input id="basefood-search" type="text" readonly style="cursor:pointer;" placeholder="Rechercher un aliment (ex: poulet grillé, yaourt...)">
-
-      <label for="off-search" style="margin-top:0.9rem;">Rechercher un produit par nom (Open Food Facts)</label>
-      <input id="off-search" type="text" readonly style="cursor:pointer;" placeholder="ex: yaourt nature, saumon...">
+      <div class="search-trigger-group">
+        <button type="button" class="search-trigger-row" id="basefood-search">
+          <span class="cat-badge green">${icon("search", { size: 14 })}</span>
+          <span class="search-trigger-text">
+            <strong>Aliments de base (Ciqual)</strong>
+            <span id="basefood-source-note">Table Ciqual (Anses) — hors-ligne</span>
+          </span>
+          <span class="chevron">${icon("chevronRight", { size: 16 })}</span>
+        </button>
+        <button type="button" class="search-trigger-row" id="off-search">
+          <span class="cat-badge orange">${icon("search", { size: 14 })}</span>
+          <span class="search-trigger-text">
+            <strong>Produits emballés (Open Food Facts)</strong>
+            <span>Recherche par nom ou marque</span>
+          </span>
+          <span class="chevron">${icon("chevronRight", { size: 16 })}</span>
+        </button>
+      </div>
     `}
 
-    <form id="meal-form">
-      <label for="f-slot">Créneau</label>
-      <select id="f-slot">
-        ${DATA.settings.slots.map((s) => `<option value="${escapeHtml(s.id)}" ${s.id === selectedSlot ? "selected" : ""}>${escapeHtml(s.label)}</option>`).join("")}
-      </select>
-      <label for="f-name">Nom du repas / aliment</label>
-      <input id="f-name" type="text" required placeholder="ex: Bowl saumon avocat" value="${editTarget ? escapeHtml(editTarget.name) : ""}">
-      <div id="qty-wrap" style="display:none;">
-        <label for="f-qty">Quantité consommée (g)</label>
-        <input id="f-qty" type="number" min="1" step="1" value="100">
-        <div class="qty-chips" id="qty-chips"></div>
-        <div class="empty-note" id="per100-ref"></div>
-        <div id="avis-produit-wrap" style="display:none; margin-top:0.6rem;">
-          <button type="button" class="btn ghost icon-btn" id="avis-produit-btn">${icon("ask", { size: 16 })}Avis IA sur ce produit</button>
-          <div id="avis-produit-answer" style="margin-top:0.6rem;"></div>
+    <div class="card">
+      <form id="meal-form">
+        <label for="f-slot" style="margin-top:0;">Créneau</label>
+        <select id="f-slot">
+          ${DATA.settings.slots.map((s) => `<option value="${escapeHtml(s.id)}" ${s.id === selectedSlot ? "selected" : ""}>${escapeHtml(s.label)}</option>`).join("")}
+        </select>
+        <label for="f-name">Nom du repas / aliment</label>
+        <input id="f-name" type="text" required placeholder="ex: Bowl saumon avocat" value="${editTarget ? escapeHtml(editTarget.name) : ""}">
+        <div id="qty-wrap" style="display:none;">
+          <label for="f-qty">Quantité consommée (g)</label>
+          <input id="f-qty" type="number" min="1" step="1" value="100">
+          <div class="qty-chips" id="qty-chips"></div>
+          <div class="empty-note" id="per100-ref"></div>
+          <div id="avis-produit-wrap" style="display:none; margin-top:0.65rem;">
+            <button type="button" class="btn tint icon-btn" id="avis-produit-btn">${icon("sparkle", { size: 16 })}Avis IA sur ce produit</button>
+            <div id="avis-produit-answer" style="margin-top:0.65rem;"></div>
+          </div>
         </div>
-      </div>
-      <div class="form-row">
-        <div><label for="f-kcal">Calories</label><input id="f-kcal" type="number" min="0" step="1" value="${editTarget ? editTarget.kcal : ""}"></div>
-        <div><label for="f-fat">Lipides (g)</label><input id="f-fat" type="number" min="0" step="0.1" value="${editTarget ? editTarget.fatG : ""}"></div>
-      </div>
-      <div class="form-row">
-        <div><label for="f-carb">Glucides (g)</label><input id="f-carb" type="number" min="0" step="0.1" value="${editTarget ? effectiveCarb(editTarget) : ""}"></div>
-        <div><label for="f-sugar">dont Sucres (g)</label><input id="f-sugar" type="number" min="0" step="0.1" value="${editTarget ? editTarget.sugarG : ""}"></div>
-      </div>
-      <label for="f-salt">Sel (g)</label>
-      <input id="f-salt" type="number" min="0" step="0.1" value="${editTarget ? editTarget.saltG : ""}">
-      <div id="meal-live-preview"></div>
-      <button class="btn" style="margin-top:1.1rem;" type="submit">${editTarget ? "Enregistrer les modifications" : "Enregistrer le repas"}</button>
-    </form>
+        <div class="form-row">
+          <div><label for="f-kcal">Calories (kcal)</label><input id="f-kcal" type="number" min="0" step="1" value="${editTarget ? editTarget.kcal : ""}"></div>
+          <div><label for="f-fat">Lipides (g)</label><input id="f-fat" type="number" min="0" step="0.1" value="${editTarget ? editTarget.fatG : ""}"></div>
+        </div>
+        <div class="form-row">
+          <div><label for="f-carb">Glucides (g)</label><input id="f-carb" type="number" min="0" step="0.1" value="${editTarget ? effectiveCarb(editTarget) : ""}"></div>
+          <div><label for="f-sugar">dont Sucres (g)</label><input id="f-sugar" type="number" min="0" step="0.1" value="${editTarget ? editTarget.sugarG : ""}"></div>
+        </div>
+        <label for="f-salt">Sel (g)</label>
+        <input id="f-salt" type="number" min="0" step="0.1" value="${editTarget ? editTarget.saltG : ""}">
+        <div id="meal-live-preview"></div>
+        <button class="btn" style="margin-top:1.1rem;" type="submit">${editTarget ? "Enregistrer les modifications" : "Enregistrer le repas"}</button>
+      </form>
+    </div>
   `;
 
   per100Ref = null;
@@ -1474,21 +1562,24 @@ function buildWeightChartHTML(series) {
     <svg class="history-chart" viewBox="0 0 ${w} ${h}" role="img" aria-label="Courbe d'évolution du poids">
       <defs>
         <linearGradient id="weightFill" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="#5c7a5e" stop-opacity="0.22"/>
-          <stop offset="100%" stop-color="#5c7a5e" stop-opacity="0"/>
+          <stop offset="0%" stop-color="#007aff" stop-opacity="0.20"/>
+          <stop offset="100%" stop-color="#007aff" stop-opacity="0"/>
         </linearGradient>
       </defs>
+      <line x1="${padX}" y1="${padY}" x2="${w - padX}" y2="${padY}" stroke="rgba(60,60,67,0.08)" stroke-width="1"/>
+      <line x1="${padX}" y1="${(h / 2).toFixed(1)}" x2="${w - padX}" y2="${(h / 2).toFixed(1)}" stroke="rgba(60,60,67,0.08)" stroke-width="1"/>
+      <line x1="${padX}" y1="${h - padY}" x2="${w - padX}" y2="${h - padY}" stroke="rgba(60,60,67,0.1)" stroke-width="1"/>
       ${showGoal ? `
-        <line x1="${padX}" y1="${goalY.toFixed(1)}" x2="${w - padX}" y2="${goalY.toFixed(1)}" stroke="var(--gold)" stroke-width="1.2" stroke-dasharray="4 3"/>
-        <text x="${w - padX}" y="${Math.max(11, goalY - 4).toFixed(1)}" text-anchor="end" font-size="9" fill="#9a7b16" font-weight="600">Objectif ${fmt(goal, 1)} kg</text>
+        <line x1="${padX}" y1="${goalY.toFixed(1)}" x2="${w - padX}" y2="${goalY.toFixed(1)}" stroke="#34c759" stroke-width="1.3" stroke-dasharray="4 3"/>
+        <text x="${w - padX}" y="${Math.max(12, goalY - 4).toFixed(1)}" text-anchor="end" font-size="9.5" fill="#248a3d" font-weight="600">Objectif ${fmt(goal, 1)} kg</text>
       ` : ""}
       <polygon points="${areaPoints}" fill="url(#weightFill)"/>
-      <polyline points="${points}" fill="none" stroke="var(--sauge)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
-      ${coords.map((c) => `<circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="3.4" fill="var(--coral)"><title>${escapeHtml(c.date)} : ${fmt(c.weightKg, 1)} kg</title></circle>`).join("")}
+      <polyline points="${points}" fill="none" stroke="#007aff" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+      ${coords.map((c) => `<circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="3.8" fill="#ffffff" stroke="#007aff" stroke-width="2.3"><title>${escapeHtml(c.date)} : ${fmt(c.weightKg, 1)} kg</title></circle>`).join("")}
     </svg>
     <div class="chart-meta">
       <span>${firstDate} (${fmt(series[0].weightKg, 1)} kg)</span>
-      <span style="font-weight:700; color:${diff <= 0 ? "var(--ok)" : "var(--danger)"};">${diff > 0 ? "+" : ""}${fmt(diff, 1)} kg</span>
+      <span style="font-weight:700; color:${diff <= 0 ? "var(--green-deep)" : "var(--red)"};">${diff > 0 ? "+" : ""}${fmt(diff, 1)} kg</span>
       <span>${lastDate} (${fmt(series[series.length - 1].weightKg, 1)} kg)</span>
     </div>
   `;
@@ -1509,8 +1600,8 @@ function renderHistorique() {
   const sugarOkDays = mealDays.filter((x) => x.totals.sugar <= DATA.settings.sugarBudgetG).length;
 
   root.innerHTML = `
-    <h2 style="font-size:1.3rem; font-weight:600; margin-bottom:0.2rem;">Historique</h2>
-    <p class="empty-note" style="margin-bottom:0.8rem;">Les preuves, classées par ordre chronologique.</p>
+    <div class="view-header"><h2 class="view-title">Tendances</h2></div>
+    <p class="empty-note" style="margin-bottom:0.85rem;">Les preuves, classées par ordre chronologique.</p>
     <div class="hist-toggle">
       <button type="button" data-range="7" class="${historyRange === 7 ? "active" : ""}">7 jours</button>
       <button type="button" data-range="30" class="${historyRange === 30 ? "active" : ""}">30 jours</button>
@@ -1524,21 +1615,25 @@ function renderHistorique() {
       </div>
     ` : ""}
     <div class="card">
-      <div class="card-title" style="margin-bottom:0.4rem;">Résumé de la semaine</div>
-      <button type="button" class="btn ghost icon-btn" id="resume-hebdo-btn">${icon("ask", { size: 16 })}Générer le résumé (IA)</button>
-      <div id="resume-hebdo-answer" style="margin-top:0.6rem;"></div>
+      <div class="card-title" style="margin-bottom:0.6rem;"><span class="cat-badge indigo">${icon("sparkle", { size: 13 })}</span>Résumé de la semaine</div>
+      <button type="button" class="btn ai-btn icon-btn" id="resume-hebdo-btn">${icon("sparkle", { size: 16 })}Générer le bilan IA</button>
+      <div id="resume-hebdo-answer" style="margin-top:0.65rem;"></div>
     </div>
-    <div class="card"><div class="card-title" style="margin-bottom:0.5rem;">Poids</div>${buildWeightChartHTML(series)}</div>
     <div class="card">
-      <div class="card-title" style="margin-bottom:0.4rem;">Journal</div>
-      ${keys.length === 0 ? `<div class="empty-note">Aucune donnée pour l'instant.</div>` :
-        keys.map((k) => {
-          const d = DATA.days[k];
-          const t = sumDay(d);
-          const dateTxt = parseLocalDate(k).toLocaleDateString("fr-FR", { weekday: "short", day: "2-digit", month: "2-digit" });
-          return `<div class="hist-row" data-day-key="${escapeHtml(k)}"><span style="text-transform:capitalize;">${escapeHtml(dateTxt)}</span><span>${d.weightKg ? fmt(d.weightKg, 1) + " kg · " : ""}${fmt(t.kcal)} kcal · ${fmt(t.fat, 1)}g lip.</span></div>`;
-        }).join("")}
+      <div class="card-title" style="margin-bottom:0.55rem;"><span class="cat-badge blue">${icon("scale", { size: 13 })}</span>Évolution du poids</div>
+      ${buildWeightChartHTML(series)}
     </div>
+    <div class="section-kicker">Journal</div>
+    ${keys.length === 0 ? `<div class="empty-slot-card">Aucune donnée pour l'instant.</div>` :
+      `<div class="ios-group">${keys.map((k) => {
+        const d = DATA.days[k];
+        const t = sumDay(d);
+        const dateTxt = parseLocalDate(k).toLocaleDateString("fr-FR", { weekday: "short", day: "2-digit", month: "2-digit" });
+        return `<div class="hist-row" data-day-key="${escapeHtml(k)}">
+          <span style="text-transform:capitalize; font-weight:600;">${escapeHtml(dateTxt)}</span>
+          <span class="hist-row-val">${d.weightKg ? fmt(d.weightKg, 1) + " kg · " : ""}${fmt(t.kcal)} kcal · ${fmt(t.fat, 1)}g lip. ${icon("chevronRight", { size: 14 })}</span>
+        </div>`;
+      }).join("")}</div>`}
   `;
 
   root.querySelectorAll("[data-range]").forEach((btn) => {
@@ -1640,8 +1735,8 @@ function showMealDetailModal(mealId, dayKey, onBack) {
   const slot = slotById(meal.slotId);
   const time = meal.time ? new Date(meal.time).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }) : "";
   showModal(`
-    <h3 style="font-family:'Fraunces',serif; font-size:1.15rem; margin-bottom:0.2rem; padding-right:2.2rem;">${escapeHtml(meal.name)}</h3>
-    <div class="empty-note" style="margin-bottom:0.8rem;">${slot ? escapeHtml(slot.label) : ""}${time ? " · " + escapeHtml(time) : ""}</div>
+    <h3 style="font-size:1.25rem; font-weight:700; margin-bottom:0.15rem; padding-right:2.4rem;">${escapeHtml(meal.name)}</h3>
+    <div class="empty-note" style="margin-bottom:0.9rem;">${slot ? escapeHtml(slot.label) : ""}${time ? " · " + escapeHtml(time) : ""}</div>
     <div class="detail-grid">
       <div class="detail-item"><span class="wlabel">Calories</span><span class="wval">${fmt(meal.kcal)} kcal</span></div>
       <div class="detail-item"><span class="wlabel">Lipides</span><span class="wval">${fmt(meal.fatG, 1)} g</span></div>
@@ -1650,10 +1745,10 @@ function showMealDetailModal(mealId, dayKey, onBack) {
       <div class="detail-item" style="grid-column:span 2;"><span class="wlabel">Sel</span><span class="wval">${fmt(meal.saltG, 1)} g</span></div>
     </div>
     <div class="modal-actions">
-      <button type="button" class="btn ghost icon-btn" id="modal-edit-btn">${icon("edit", { size: 15 })}Modifier</button>
-      <button type="button" class="btn ghost icon-btn" id="modal-dup-btn">${icon("copy", { size: 15 })}Re-noter ajd</button>
+      <button type="button" class="btn tint icon-btn" id="modal-edit-btn">${icon("edit", { size: 15 })}Modifier</button>
+      <button type="button" class="btn tint icon-btn" id="modal-dup-btn">${icon("copy", { size: 15 })}Re-noter ajd</button>
     </div>
-    <button type="button" class="btn danger-ghost" id="modal-del-btn" style="margin-top:0.5rem; padding:0.65rem; font-size:0.78rem;">Supprimer ce repas</button>
+    <button type="button" class="btn danger-ghost" id="modal-del-btn" style="margin-top:0.55rem; padding:0.72rem; font-size:0.84rem;">Supprimer ce repas</button>
     ${onBack ? `<button type="button" class="btn ghost" id="modal-back-btn" style="margin-top:0.6rem;">← Retour au récap du jour</button>` : ""}
   `);
 
@@ -1715,13 +1810,14 @@ function buildDayDetailHTML(key) {
         <span>${escapeHtml(slot.label)}</span>
         ${mode === "foie" && meals.length > 0 ? `<span class="slot-total-badge ${slotOver ? "warn" : "ok"}">${fmt(totalFat, 1)} / ${fmt(threshold, 1)} g</span>` : ""}
       </div>
-      ${meals.length === 0 ? `<div class="empty-note">${escapeHtml(emptySlotNote(slot.id, key))}</div>` : meals.map((m) => `
+      ${meals.length === 0 ? `<div class="empty-slot-card">${escapeHtml(emptySlotNote(slot.id, key))}</div>` : `<div class="ios-group">${meals.map((m) => `
         <div class="meal-row" data-view-meal="${escapeHtml(m.id)}">
           <div>
             <div class="meal-name">${escapeHtml(m.name)}</div>
             <div class="meal-meta">${escapeHtml(mealMetaLine(m))}</div>
           </div>
-        </div>`).join("")}
+          <span class="chevron">${icon("chevronRight", { size: 15 })}</span>
+        </div>`).join("")}</div>`}
     </div>`;
   });
 
@@ -1771,6 +1867,7 @@ function stopPanicTick() {
 function updatePanicDOM() {
   const clock = document.getElementById("panic-clock");
   const breath = document.getElementById("panic-breath");
+  const flower = document.getElementById("mindful-flower");
   const startBtn = document.getElementById("panic-start");
   if (!clock || !breath || !startBtn) return;
 
@@ -1782,14 +1879,14 @@ function updatePanicDOM() {
     panicRunning = false;
     panicEndAt = null;
     stopPanicTick();
-    clock.innerHTML = `${icon("sparkle", { size: 26, color: "var(--gold)" })} Bravo`;
+    clock.innerHTML = `${icon("sparkle", { size: 28, color: "var(--green)" })} Bravo`;
     breath.textContent = "gagné";
-    breath.classList.add("paused");
+    if (flower) flower.classList.add("paused");
     startBtn.textContent = "Relancer 10 minutes";
     DATA.cravingsResisted = (DATA.cravingsResisted || 0) + 1;
     saveData();
     const badge = document.getElementById("panic-badge");
-    if (badge) badge.textContent = `Envies vaincues : ${DATA.cravingsResisted}`;
+    if (badge) badge.innerHTML = `${icon("sparkle", { size: 13, color: "var(--teal)" })} Envies vaincues : ${DATA.cravingsResisted}`;
     toast("10 minutes tenues ! Ton foie t'applaudit debout.");
     return;
   }
@@ -1797,12 +1894,12 @@ function updatePanicDOM() {
   clock.textContent = formatClock(panicRemainingSec);
   if (panicRunning) {
     const elapsed = PANIC_DURATION_SEC - panicRemainingSec;
-    breath.textContent = Math.floor(elapsed / 4) % 2 === 0 ? "inspire…" : "expire…";
-    breath.classList.remove("paused");
+    breath.textContent = Math.floor(elapsed / 4) % 2 === 0 ? "Inspire…" : "Expire…";
+    if (flower) flower.classList.remove("paused");
     startBtn.textContent = "Pause";
   } else {
-    breath.textContent = "respire";
-    breath.classList.add("paused");
+    breath.textContent = "Respire";
+    if (flower) flower.classList.add("paused");
     startBtn.textContent = panicRemainingSec < PANIC_DURATION_SEC ? "Reprendre" : "Démarrer les 10 minutes";
   }
 }
@@ -1817,16 +1914,22 @@ function renderPanique() {
   const resisted = DATA.cravingsResisted || 0;
   root.innerHTML = `
     <div class="panic-hero">
-      <div class="panic-badge" id="panic-badge">${icon("sparkle", { size: 13, color: "#f2d88b" })} Envies vaincues : ${resisted}</div>
-      <div class="breath-circle ${panicRunning ? "" : "paused"}" id="panic-breath">respire</div>
+      <div class="panic-badge" id="panic-badge">${icon("sparkle", { size: 13, color: "var(--teal)" })} Envies vaincues : ${resisted}</div>
+      <div class="mindful-stage">
+        <div class="mindful-flower ${panicRunning ? "" : "paused"}" id="mindful-flower" aria-hidden="true">
+          <span class="petal"></span><span class="petal"></span><span class="petal"></span>
+          <span class="petal"></span><span class="petal"></span><span class="petal"></span>
+        </div>
+        <div class="breath-label" id="panic-breath">Respire</div>
+      </div>
       <div class="panic-timer" id="panic-clock">${formatClock(panicRemainingSec)}</div>
       <div class="panic-msg" id="panic-msg">${escapeHtml(PANIC_MESSAGES[panicMsgIdx])}</div>
-      <button type="button" class="btn" id="panic-start" style="background:var(--coral);">Démarrer les 10 minutes</button>
+      <button type="button" class="btn" id="panic-start">Démarrer les 10 minutes</button>
       <div class="panic-controls">
-        <button type="button" class="btn ghost" id="panic-reset">Réinitialiser</button>
-        <button type="button" class="btn ghost" id="panic-next">Autre message</button>
+        <button type="button" class="btn tint" id="panic-reset">Réinitialiser</button>
+        <button type="button" class="btn tint" id="panic-next">Autre message</button>
       </div>
-      <button type="button" class="btn ghost icon-btn" id="panic-ia" style="margin-top:0.6rem;">${icon("ask", { size: 16 })}Message perso (IA)</button>
+      <button type="button" class="btn ai-btn icon-btn" id="panic-ia" style="margin-top:0.6rem;">${icon("sparkle", { size: 16 })}Message perso (IA)</button>
     </div>
   `;
 
@@ -1965,19 +2068,21 @@ function renderIAChatMessages() {
 function renderIA() {
   const root = document.getElementById("view-ia");
   root.innerHTML = `
-    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.2rem;">
-      <h2 style="font-size:1.3rem; font-weight:600;">Poser une question</h2>
-      ${iaConversation.length > 0 ? `<button type="button" class="btn ghost small" id="ia-clear-btn">Nouvelle</button>` : ""}
+    <div class="view-header">
+      <h2 class="view-title">Coach IA</h2>
+      ${iaConversation.length > 0 ? `<button type="button" class="btn tint small" id="ia-clear-btn">Nouvelle</button>` : ""}
     </div>
-    <p class="empty-note" style="margin-bottom:0.2rem;">Le coach ne dort jamais et ne juge (presque) jamais.</p>
-    <p class="empty-note" style="margin-bottom:0.7rem;">Réponses générées à partir de ton suivi du jour — ne remplace pas un avis médical.</p>
+    <p class="empty-note" style="margin-bottom:0.15rem;">Le coach ne dort jamais et ne juge (presque) jamais.</p>
+    <p class="empty-note" style="margin-bottom:0.75rem;">Réponses adaptées à ton suivi du jour — ne remplace pas un avis médical.</p>
     <div class="chip-row" id="ia-quick-chips">
       ${IA_QUICK_PROMPTS.map((q, i) => `<button type="button" data-quick-q="${i}">${escapeHtml(q.replace(/\.$/, ""))}</button>`).join("")}
     </div>
     <div class="ia-chat" id="ia-chat"></div>
     <div id="ia-status"></div>
-    <textarea id="ia-question" rows="3" placeholder="ex: je pars en Sicile, qu'est-ce que je peux manger sans risque ?" style="resize:vertical;"></textarea>
-    <button type="button" class="btn icon-btn" id="ia-ask-btn" style="margin-top:0.7rem;">${icon("ask", { size: 17 })}Demander</button>
+    <div class="card" style="padding:0.85rem;">
+      <textarea id="ia-question" rows="3" placeholder="ex: je pars en Sicile, qu'est-ce que je peux manger sans risque ?" style="resize:vertical;"></textarea>
+      <button type="button" class="btn ai-btn icon-btn" id="ia-ask-btn" style="margin-top:0.7rem;">${icon("sparkle", { size: 17 })}Demander au coach</button>
+    </div>
   `;
 
   renderIAChatMessages();
@@ -2053,39 +2158,48 @@ function renderReglages() {
   const scannedCount = DATA.scannedProducts.length;
 
   root.innerHTML = `
-    <h2 style="font-size:1.3rem; font-weight:600; margin-bottom:0.2rem;">Réglages</h2>
-    <p class="empty-note" style="margin-bottom:0.8rem;">Les règles du jeu. Modifiables, mais pas trop souvent.</p>
+    <div class="view-header"><h2 class="view-title">Réglages</h2></div>
+    <p class="empty-note" style="margin-bottom:0.65rem;">Les règles du jeu. Modifiables, mais pas trop souvent.</p>
     <form id="settings-form">
-      <div class="form-row">
-        <div><label for="s-start">Poids de départ (kg)</label><input type="number" step="0.1" min="20" max="300" id="s-start" value="${s.weightStartKg}"></div>
-        <div><label for="s-goal">Objectif de poids (kg)</label><input type="number" step="0.1" min="20" max="300" id="s-goal" value="${s.weightGoalKg}"></div>
+      <div class="section-kicker">Objectifs de poids & activité</div>
+      <div class="card">
+        <div class="form-row">
+          <div><label for="s-start" style="margin-top:0;">Poids de départ (kg)</label><input type="number" step="0.1" min="20" max="300" id="s-start" value="${s.weightStartKg}"></div>
+          <div><label for="s-goal" style="margin-top:0;">Objectif (kg)</label><input type="number" step="0.1" min="20" max="300" id="s-goal" value="${s.weightGoalKg}"></div>
+        </div>
+        <div class="form-row">
+          <div><label for="s-walk">Objectif marche (min)</label><input type="number" step="5" min="5" max="300" id="s-walk" value="${s.walkGoalMin}"></div>
+          <div><label for="s-floor">Plancher sécurité (kcal)</label><input type="number" step="10" min="800" max="4000" id="s-floor" value="${s.kcalFloor}"></div>
+        </div>
       </div>
-      <div class="form-row">
-        <div><label for="s-cutoff">Coupure sucre (heure)</label><input type="number" min="0" max="23" id="s-cutoff" value="${s.sugarCutoffHour}"></div>
-        <div><label for="s-floor">Plancher sécurité (kcal)</label><input type="number" step="10" min="800" max="4000" id="s-floor" value="${s.kcalFloor}"></div>
+
+      <div class="section-kicker">Budgets & seuils Foie / MASB</div>
+      <div class="card">
+        <div class="form-row">
+          <div><label for="s-cutoff" style="margin-top:0;">Coupure sucre (heure)</label><input type="number" min="0" max="23" id="s-cutoff" value="${s.sugarCutoffHour}"></div>
+          <div><label for="s-sugar" style="margin-top:0;">Budget sucre/j (g)</label><input type="number" step="1" min="1" max="200" id="s-sugar" value="${s.sugarBudgetG}"></div>
+        </div>
+        <div class="form-row">
+          <div><label for="s-fat-budget">Budget lipides/j (g)</label><input type="number" step="1" min="1" max="300" id="s-fat-budget" value="${s.fatBudgetG}"></div>
+          <div><label for="s-salt">Budget sel/j (g)</label><input type="number" step="0.5" min="1" max="30" id="s-salt" value="${s.saltBudgetG}"></div>
+        </div>
+        <div class="form-row">
+          <div><label for="s-fat-collation">Seuil collation (g)</label><input type="number" step="0.5" min="1" max="100" id="s-fat-collation" value="${s.fatThresholds.collation}"></div>
+          <div><label for="s-fat-repas">Seuil repas (g)</label><input type="number" step="0.5" min="1" max="100" id="s-fat-repas" value="${s.fatThresholds.repas}"></div>
+        </div>
       </div>
-      <div class="form-row">
-        <div><label for="s-sugar">Budget sucre/j (g)</label><input type="number" step="1" min="1" max="200" id="s-sugar" value="${s.sugarBudgetG}"></div>
-        <div><label for="s-fat-budget">Budget lipides/j (g)</label><input type="number" step="1" min="1" max="300" id="s-fat-budget" value="${s.fatBudgetG}"></div>
-      </div>
-      <div class="form-row">
-        <div><label for="s-salt">Budget sel/j (g)</label><input type="number" step="0.5" min="1" max="30" id="s-salt" value="${s.saltBudgetG}"></div>
-        <div><label for="s-walk">Objectif marche (min)</label><input type="number" step="5" min="5" max="300" id="s-walk" value="${s.walkGoalMin}"></div>
-      </div>
-      <div class="form-row">
-        <div><label for="s-fat-collation">Seuil gras collation (g)</label><input type="number" step="0.5" min="1" max="100" id="s-fat-collation" value="${s.fatThresholds.collation}"></div>
-        <div><label for="s-fat-repas">Seuil gras repas (g)</label><input type="number" step="0.5" min="1" max="100" id="s-fat-repas" value="${s.fatThresholds.repas}"></div>
-      </div>
-      <button class="btn" style="margin-top:1.2rem;" type="submit">Enregistrer les réglages</button>
+
+      <button class="btn" type="submit">Enregistrer les réglages</button>
     </form>
-    <div class="card" style="margin-top:1rem;">
-      <div class="card-title" style="margin-bottom:0.3rem;">Données locales</div>
-      <div class="empty-note" style="margin-bottom:0.6rem;">${fmt(daysCount)} jour${daysCount > 1 ? "s" : ""} suivi${daysCount > 1 ? "s" : ""} · ${fmt(scannedCount)} produit${scannedCount > 1 ? "s" : ""} mémorisé${scannedCount > 1 ? "s" : ""} · ${fmt(DATA.cravingsResisted || 0)} envie${(DATA.cravingsResisted || 0) > 1 ? "s" : ""} vaincue${(DATA.cravingsResisted || 0) > 1 ? "s" : ""}</div>
+
+    <div class="section-kicker">Données locales</div>
+    <div class="card">
+      <div class="empty-note" style="margin-bottom:0.65rem; padding-top:0;">${fmt(daysCount)} jour${daysCount > 1 ? "s" : ""} suivi${daysCount > 1 ? "s" : ""} · ${fmt(scannedCount)} produit${scannedCount > 1 ? "s" : ""} mémorisé${scannedCount > 1 ? "s" : ""} · ${fmt(DATA.cravingsResisted || 0)} envie${(DATA.cravingsResisted || 0) > 1 ? "s" : ""} vaincue${(DATA.cravingsResisted || 0) > 1 ? "s" : ""}</div>
       <div class="settings-actions" style="margin-top:0;">
-        <button type="button" class="btn ghost" id="export-btn">Exporter (backup)</button>
-        <button type="button" class="btn ghost" id="import-btn">Importer</button>
+        <button type="button" class="btn tint" id="export-btn">Exporter</button>
+        <button type="button" class="btn tint" id="import-btn">Importer</button>
       </div>
-      ${scannedCount > 0 ? `<button type="button" class="btn danger-ghost" id="clear-scanned-btn" style="margin-top:0.6rem; padding:0.6rem; font-size:0.76rem;">Vider les produits scannés mémorisés</button>` : ""}
+      ${scannedCount > 0 ? `<button type="button" class="btn danger-ghost" id="clear-scanned-btn" style="margin-top:0.6rem; padding:0.65rem; font-size:0.8rem;">Vider les produits scannés mémorisés</button>` : ""}
     </div>
     <input type="file" id="import-file" accept="application/json" style="display:none;">
   `;

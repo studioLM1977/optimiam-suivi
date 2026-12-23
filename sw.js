@@ -1,4 +1,4 @@
-const CACHE = "sabstenir-v6";
+const CACHE = "sabstenir-v7";
 const ASSETS = [
   "./",
   "./index.html",

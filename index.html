@@ -3,35 +3,33 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>SAB-STENIR — Suivi</title>
-<meta name="theme-color" content="#1b1712">
-<meta name="description" content="Suivi alimentaire personnel MASLD / foie calme — seuils de lipides par créneau, budget sucre, Ciqual hors-ligne et coach IA.">
+<title>SAB-STENIR — Santé</title>
+<meta name="theme-color" content="#f2f2f7">
+<meta name="description" content="Suivi alimentaire personnel MASLD / foie calme — anneaux d'activité, seuils de lipides par créneau, Ciqual hors-ligne et coach IA.">
 <link rel="manifest" href="./manifest.json">
 <link rel="apple-touch-icon" href="./icons/icon-192.png">
 <link rel="icon" href="./icons/icon-192.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;1,9..144,500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="stylesheet" href="./style.css">
 </head>
 <body>
 
   <header class="topbar">
+    <div class="topbar-date" id="today-label"></div>
     <div class="topbar-row">
-      <span class="brand">SAB-STENIR</span>
-      <span class="date" id="today-label"></span>
+      <h1 class="brand">SAB-STENIR</h1>
+      <span class="brand-pill" id="topbar-mode-badge">Foie</span>
     </div>
     <div class="tagline" id="tagline-label"></div>
   </header>
 
   <main>
-    <section class="view active" id="view-dashboard" aria-label="Accueil"></section>
+    <section class="view active" id="view-dashboard" aria-label="Résumé"></section>
     <section class="view" id="view-ajouter" aria-label="Ajouter un repas"></section>
-    <section class="view" id="view-historique" aria-label="Historique"></section>
-    <section class="view" id="view-panique" aria-label="Panique"></section>
+    <section class="view" id="view-historique" aria-label="Tendances"></section>
+    <section class="view" id="view-panique" aria-label="Respirer"></section>
     <section class="view" id="view-ia" aria-label="Coach IA"></section>
     <section class="view" id="view-reglages" aria-label="Réglages"></section>
   </main>
@@ -40,27 +38,31 @@
 
   <div class="modal-overlay" id="modal-overlay" role="dialog" aria-modal="true" aria-hidden="true">
     <div class="modal-card">
-      <button type="button" class="modal-close" id="modal-close" title="Fermer" aria-label="Fermer la fenêtre"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg></button>
+      <div class="sheet-grabber" aria-hidden="true"></div>
+      <button type="button" class="modal-close" id="modal-close" title="Fermer" aria-label="Fermer la fenêtre"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg></button>
       <div id="modal-body"></div>
     </div>
   </div>
 
   <div class="search-overlay" id="search-overlay" role="dialog" aria-modal="true" aria-hidden="true" aria-label="Recherche d'aliment">
     <div class="search-overlay-header">
-      <button type="button" class="search-overlay-close" id="search-overlay-close" title="Fermer" aria-label="Fermer la recherche"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg></button>
-      <input type="search" id="search-overlay-input" placeholder="Rechercher..." autocomplete="off" autocorrect="off" spellcheck="false">
+      <div class="search-field-wrap">
+        <svg class="search-field-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7.5"/><line x1="20" y1="20" x2="16.4" y2="16.4"/></svg>
+        <input type="search" id="search-overlay-input" placeholder="Rechercher..." autocomplete="off" autocorrect="off" spellcheck="false">
+      </div>
+      <button type="button" class="search-overlay-close" id="search-overlay-close">Annuler</button>
     </div>
     <div class="chip-row" id="search-overlay-chips"></div>
     <div class="search-overlay-results" id="search-overlay-results"></div>
   </div>
 
   <nav class="bottom-nav" aria-label="Navigation principale">
-    <button type="button" data-view="dashboard" class="active" aria-current="page"><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11 12 4l8 7"/><rect x="6" y="10.5" width="12" height="9.5" rx="1.2"/><line x1="10" y1="20" x2="10" y2="14"/><line x1="14" y1="20" x2="14" y2="14"/><line x1="10" y1="14" x2="14" y2="14"/></svg></span>Accueil</button>
-    <button type="button" data-view="ajouter"><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="7" y1="2" x2="7" y2="8"/><line x1="9.5" y1="2" x2="9.5" y2="8"/><line x1="12" y1="2" x2="12" y2="8"/><line x1="7" y1="8" x2="12" y2="8"/><line x1="9.5" y1="8" x2="9.5" y2="21"/><rect x="14" y="2" width="4" height="9" rx="2"/><line x1="16" y1="11" x2="16" y2="21"/></svg></span>Repas</button>
-    <button type="button" data-view="historique"><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 6h6v6"/></svg></span>Historique</button>
-    <button type="button" data-view="panique"><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><circle cx="12" cy="12" r="7.2" stroke-dasharray="2.4 3.4"/><circle cx="12" cy="12" r="10.6" stroke-dasharray="1.6 3.6" opacity="0.55"/></svg></span>Panique</button>
-    <button type="button" data-view="ia"><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="3"/><path d="M8 16v4l5-4"/><line x1="7" y1="8" x2="17" y2="8"/><line x1="7" y1="11" x2="13" y2="11"/></svg></span>IA</button>
-    <button type="button" data-view="reglages"><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="6" y1="4" x2="6" y2="20"/><circle cx="6" cy="9" r="2"/><line x1="12" y1="4" x2="12" y2="20"/><circle cx="12" cy="15" r="2"/><line x1="18" y1="4" x2="18" y2="20"/><circle cx="18" cy="7" r="2"/></svg></span>Réglages</button>
+    <button type="button" data-view="dashboard" class="active" aria-current="page"><span class="ic"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20.5S4.5 15.6 4.5 9.8a4.3 4.3 0 0 1 7.5-2.8 4.3 4.3 0 0 1 7.5 2.8c0 5.8-7.5 10.7-7.5 10.7Z"/></svg></span>Résumé</button>
+    <button type="button" data-view="ajouter"><span class="ic"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg></span>Repas</button>
+    <button type="button" data-view="historique"><span class="ic"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 17l5-5 4 3 7-8"/><path d="M15 7h5v5"/></svg></span>Tendances</button>
+    <button type="button" data-view="panique"><span class="ic"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.4"/><circle cx="12" cy="12" r="7.4" opacity="0.65"/><circle cx="12" cy="12" r="10.4" opacity="0.32"/></svg></span>Calme</button>
+    <button type="button" data-view="ia"><span class="ic"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5 14 9.5 20 11.5 14 13.5 12 19.5 10 13.5 4 11.5 10 9.5Z"/></svg></span>Coach</button>
+    <button type="button" data-view="reglages"><span class="ic"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="7" x2="19" y2="7"/><circle cx="9" cy="7" r="2.1" fill="currentColor"/><line x1="5" y1="12" x2="19" y2="12"/><circle cx="15" cy="12" r="2.1" fill="currentColor"/><line x1="5" y1="17" x2="19" y2="17"/><circle cx="10" cy="17" r="2.1" fill="currentColor"/></svg></span>Réglages</button>
   </nav>
 
   <script defer src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
