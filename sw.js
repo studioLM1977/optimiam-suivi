@@ -1,5 +1,6 @@
-const CACHE = "optimiam-v5";
+const CACHE = "sabstenir-v6";
 const ASSETS = [
+  "./",
   "./index.html",
   "./style.css",
   "./app.js",
@@ -9,8 +10,12 @@ const ASSETS = [
   "./icons/icon-512.png"
 ];
 
+const APP_SHELL_PATHS = new Set(["/", "/index.html", "/style.css", "/app.js", "/manifest.json"]);
+
 self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)));
+  e.waitUntil(
+    caches.open(CACHE).then((c) => c.addAll(ASSETS))
+  );
   self.skipWaiting();
 });
 
@@ -23,25 +28,43 @@ self.addEventListener("activate", (e) => {
   self.clients.claim();
 });
 
-const APP_SHELL = ["/", "/index.html", "/style.css", "/app.js", "/manifest.json"];
-
 self.addEventListener("fetch", (e) => {
-  const url = new URL(e.request.url);
-  if (url.origin.includes("openfoodfacts")) return;
+  if (e.request.method !== "GET") return;
 
-  if (url.origin === self.location.origin && APP_SHELL.includes(url.pathname)) {
+  const url = new URL(e.request.url);
+
+  // Ne jamais intercepter ni mettre en cache les routes API ni les domaines externes
+  if (url.origin !== self.location.origin || url.pathname.startsWith("/api/")) {
+    return;
+  }
+
+  // Network-first pour l'app shell (mises à jour rapides, fallback hors-ligne)
+  if (APP_SHELL_PATHS.has(url.pathname)) {
     e.respondWith(
       fetch(e.request)
         .then((res) => {
-          caches.open(CACHE).then((c) => c.put(e.request, res.clone()));
+          if (res.ok && res.type === "basic") {
+            const copy = res.clone();
+            caches.open(CACHE).then((c) => c.put(e.request, copy));
+          }
           return res;
         })
-        .catch(() => caches.match(e.request))
+        .catch(() => caches.match(e.request).then((m) => m || caches.match("./index.html")))
     );
     return;
   }
 
+  // Cache-first pour les assets statiques lourds (ciqual.json, icônes)
   e.respondWith(
-    caches.match(e.request).then((cached) => cached || fetch(e.request))
+    caches.match(e.request).then((cached) => {
+      if (cached) return cached;
+      return fetch(e.request).then((res) => {
+        if (res.ok && res.type === "basic") {
+          const copy = res.clone();
+          caches.open(CACHE).then((c) => c.put(e.request, copy));
+        }
+        return res;
+      });
+    })
   );
 });
